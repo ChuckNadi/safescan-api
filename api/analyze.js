@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "anthropic/claude-3-haiku",
+        model: "anthropic/claude-haiku-4.5",
         max_tokens: 3500,
         messages: [{
           role: "user",
