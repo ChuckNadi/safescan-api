@@ -1,3 +1,5 @@
+import { gateScan, getQuota, isAiRejection } from '../lib/quota.js';
+
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -17,6 +19,13 @@ export default async function handler(req, res) {
 
     if (!ingredients) {
       return res.status(400).json({ error: 'No ingredients provided' });
+    }
+
+    // Server-side monthly limit (keyed to the app's device ID)
+    const appUserId = req.headers['x-cartscan-user'] || req.body.appUserId;
+    const gate = await gateScan(appUserId);
+    if (!gate.allowed) {
+      return res.status(gate.status).json(gate.body);
     }
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -109,7 +118,10 @@ Count and include "total_ingredients_found" accurately.`
     const data = await response.json();
     
     if (data.choices && data.choices[0] && data.choices[0].message) {
-      return res.status(200).json({ success: true, content: data.choices[0].message.content });
+      const content = data.choices[0].message.content;
+      // Only count the scan when the AI actually read a label
+      const quota = isAiRejection(content) ? await getQuota(appUserId) : await gate.commit();
+      return res.status(200).json({ success: true, content, quota });
     }
     
     console.log('OpenRouter response:', JSON.stringify(data).substring(0, 500));
